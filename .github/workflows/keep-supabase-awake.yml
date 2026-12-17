@@ -41,13 +41,17 @@ jobs:
             -H "apikey: $KEY" "$URL/auth/v1/health")
           echo "auth/v1/health -> $code"
 
-          curl -s -o /dev/null --max-time 30 \
+          # Настоящий запрос к базе. Служебные адреса (health, корень REST)
+          # до Postgres не доходят, и Supabase их активностью не считает —
+          # из-за этого проект всё равно собирались усыпить.
+          db=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            "$URL/rest/v1/" || true
+            "$URL/rest/v1/articles?select=id&limit=1")
+          echo "rest/v1/articles -> $db"
 
           # Падаем, только если проект недоступен — тогда GitHub пришлёт письмо
           # об упавшем запуске, и это и будет сигнал, что что-то не так.
-          if [ "$code" != "200" ]; then
+          if [ "$code" != "200" ] || [ "$db" != "200" ]; then
             echo "Supabase не ответил 200 — проект мог уснуть или быть удалён"
             exit 1
           fi
